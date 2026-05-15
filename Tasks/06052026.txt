@@ -1,0 +1,24 @@
+change the audience as
+ - cce
+ - licenseAdmin (some higher number - since its super admin)
+ - _ lite
+ - _ viewer
+ - onsuite
+
+
+need to validate the organization admin also
+
+
+Check what happens if an user created with order with empty organization.
+ - we can login an user with only one order without nesscarily having the organization 
+	how that works..?
+	 - but need to add the domain first for that. . .
+ 		-- can we renew those type user license 
+			-- #todo : need to check the RenewOrder for this case.
+		
+
+need to check-in this order 
+ - token generation in the login
+ - then renew license 
+ - then delete user.
+	

@@ -1,0 +1,10 @@
+ - User should be deleted so that he can be onboarded whenever he wanted by the admin.
+
+
+- who can delete a user 
+ - an order admin could delete an user?
+	- if yes then he can delete only the user within that order.
+ - an super admin could delete an user?
+	- if yes could be able to delete.
+ - 
+

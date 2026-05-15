@@ -1,0 +1,9 @@
+there seems to be two admin in this app
+
+one admin -> 
+find the two admins.
+
+
+tasks:
+ 1. explain LOGIN api.
+ 2. 

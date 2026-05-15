@@ -1,0 +1,28 @@
+DeleteUser(string orderid, string emailId)
+	
+	Authorization:
+		- (super/order admin)token based/session based or both? **
+	Input Validation:
+		- validate emailid exist for the given orderid.
+
+
+	-- [In a Transcation] --
+	Delete Tokens:
+		- Delete Tokens with status as 'Expired' alone or also 'Pass'? **
+	
+	Delete Usage:
+		- Delete Active sessions? **
+		- Delete InActive sessions? **
+	
+	Delete Users:
+		- Delete UserDetails permanent.
+	
+	Delete Userlicenses:
+		- Delete the user across Orders/per orderid?**
+	
+	Delete Organizations: - N/a.
+	
+	Delete DomainLicenses: - N/a.
+	
+	Delete Orders: - N/a.
+	-- [In a Transcation] --

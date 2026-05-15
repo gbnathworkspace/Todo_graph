@@ -1,0 +1,8 @@
+<add key="JwtSigningKey" value="d681f04f5e6d287213d746835d5c2d19cf71dfc456bb91bb06859a3307dcc7c4" />
+<add key="JwtIssuer" value="CCELicensing" />
+<add key="JwtAudience" value="CCELicensingClients" />
+<add key="JwtExpiryMinutes" value="30" />
+
+
+
+Install-Package System.IdentityModel.Tokens.Jwt -Version 5.5.0

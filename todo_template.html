@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tasks</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,wght@0,200;0,400;1,200&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f2ec;
+      --surface: #fffef9;
+      --ink: #1a1814;
+      --ink-muted: #8a8478;
+      --ink-faint: #ccc8be;
+      --accent: #c84b2f;
+      --done: #b0aa9e;
+      --radius: 2px;
+    }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 4rem 1.5rem 6rem;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    /* Header */
+    header {
+      margin-bottom: 3rem;
+      animation: fadeUp .5s ease both;
+    }
+
+    .label {
+      font-size: 0.65rem;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: .5rem;
+    }
+
+    h1 {
+      font-family: 'Fraunces', serif;
+      font-weight: 200;
+      font-size: 2.8rem;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .meta {
+      margin-top: .75rem;
+      font-size: .7rem;
+      color: var(--ink-muted);
+    }
+
+    /* Input row */
+    .input-row {
+      display: flex;
+      gap: .5rem;
+      margin-bottom: 2rem;
+      animation: fadeUp .5s .1s ease both;
+    }
+
+    .input-row input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--ink-faint);
+      border-radius: var(--radius);
+      padding: .65rem .9rem;
+      font-family: 'DM Mono', monospace;
+      font-size: .8rem;
+      color: var(--ink);
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    .input-row input::placeholder { color: var(--ink-faint); }
+    .input-row input:focus { border-color: var(--ink-muted); }
+
+    .input-row button {
+      background: var(--ink);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius);
+      padding: .65rem 1.1rem;
+      font-family: 'DM Mono', monospace;
+      font-size: .8rem;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+      white-space: nowrap;
+    }
+
+    .input-row button:hover { background: var(--accent); }
+    .input-row button:active { transform: scale(.97); }
+
+    /* Filter tabs and Sort */
+      .tabs-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.25rem;
+        animation: fadeUp .5s .15s ease both;
+      }
+
+      .view-toggle {
+        display: flex;
+        gap: 0.8rem;
+      }
+      .json-editor-container {
+        display: none;
+        width: 100%;
+        height: 400px;
+        margin-bottom: 2rem;
+        animation: fadeUp .5s .2s ease both;
+      }
+
+      .json-editor-container.visible {
+        display: block;
+      }
+
+      .json-textarea {
+        width: 100%;
+        height: 100%;
+        background: var(--surface);
+        border: 1px solid var(--ink-faint);
+        border-radius: var(--radius);
+        padding: 1rem;
+        font-family: 'DM Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--ink);
+        resize: none;
+        outline: none;
+      }
+
+      .json-textarea:focus {
+        border-color: var(--ink-muted);
+      }
+
+      .json-controls {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .json-btn {
+        background: var(--surface);
+        border: 1px solid var(--ink-faint);
+        padding: 0.4rem 0.8rem;
+        font-family: 'DM Mono', monospace;
+        font-size: 0.7rem;
+        border-radius: var(--radius);
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .json-btn:hover {
+        background: var(--bg);
+        border-color: var(--ink-muted);
+      }
+
+      .json-btn.primary {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+      }
+
+      .json-btn.primary:hover {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .json-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      /* Graph View: Balls & Vectors */
+      .graph-view-container {
+        display: none;
+        position: relative;
+        width: 100%;
+        height: 600px;
+        background: #fdfdfb;
+        border: 1px solid var(--ink-faint);
+        border-radius: var(--radius);
+        overflow: auto;
+        margin-bottom: 2rem;
+        animation: fadeUp .5s .2s ease both;
+      }
+      .graph-view-container.visible {
+        display: block;
+      }
+
+      #graph-playground {
+        position: relative;
+        width: 2000px;
+        height: 2000px;
+        cursor: grab;
+      }
+
+      #graph-playground:active {
+        cursor: grabbing;
+      }
+
+      #graph-svg {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .project-boundary {
+        position: absolute;
+        border: 2px dashed var(--ink-faint);
+        background: rgba(255, 254, 249, 0.4);
+        border-radius: calc(var(--radius) * 4);
+        padding: 1rem;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .project-boundary-label {
+        position: absolute;
+        top: -0.75rem;
+        left: 1rem;
+        background: var(--bg);
+        padding: 0 0.5rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .task-ball {
+        position: absolute;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        background: var(--surface);
+        border: 1px solid var(--ink-faint);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 0.5rem;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        cursor: pointer;
+        z-index: 2;
+        user-select: none;
+        transition: box-shadow 0.2s, border-color 0.2s, transform 0.1s;
+      }
+
+      .task-ball:hover {
+        box-shadow: 0 6px 16px rgba(0,0,0,0.1);
+        border-color: var(--ink-muted);
+      }
+
+      .task-ball.is-dragging {
+        opacity: 0.8;
+        transform: scale(1.05);
+        z-index: 100;
+      }
+
+      .task-ball.done {
+        border-color: #1e8e3e;
+        background: #f6ffed;
+      }
+
+      .task-ball.blocked {
+        border-color: #faad14;
+        background: #fffbe6;
+      }
+
+      .task-ball.ready {
+        border-color: #1890ff;
+        background: #e6f7ff;
+      }
+
+      .ball-text {
+        font-size: 0.65rem;
+        line-height: 1.2;
+        color: var(--ink);
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        pointer-events: none;
+      }
+
+      .ball-status {
+        position: absolute;
+        bottom: -5px;
+        font-size: 0.55rem;
+        background: var(--surface);
+        border: 1px solid inherit;
+        padding: 1px 4px;
+        border-radius: 4px;
+        pointer-events: none;
+      }
+
+      .link-handle {
+        position: absolute;
+        right: -12px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 24px;
+        height: 24px;
+        background: var(--accent);
+        border: 3px solid white;
+        border-radius: 50%;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        cursor: crosshair;
+        display: none;
+        z-index: 10;
+      }
+
+      .task-ball:hover .link-handle {
+        display: block;
+      }
+
+      .task-ball .delete {
+        position: absolute;
+        top: 2px;
+        right: 8px;
+        opacity: 0;
+        background: none;
+        border: none;
+        color: var(--ink-faint);
+        cursor: pointer;
+        font-size: 0.8rem;
+        transition: color 0.2s, opacity 0.2s;
+        z-index: 10;
+      }
+
+      .task-ball:hover .delete {
+        opacity: 1;
+      }
+
+      .task-ball .delete:hover {
+        color: var(--accent);
+      }
+
+      .link-handle:hover {
+        transform: translateY(-50%) scale(1.2);
+        background: var(--ink);
+      }
+
+      #graph-nodes {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 2;
+      }
+
+      .vector-arrow {
+        stroke: var(--ink-muted);
+        stroke-width: 2;
+        fill: none;
+        marker-end: url(#arrowhead);
+        transition: stroke 0.2s, stroke-width 0.1s;
+        pointer-events: stroke;
+        cursor: pointer;
+      }
+
+      .vector-arrow:hover {
+        stroke: var(--accent);
+        stroke-width: 4;
+      }
+
+      .vector-arrow.active {
+        stroke: var(--accent);
+        stroke-width: 3;
+        stroke-dasharray: 4;
+        animation: dashMove 1s linear infinite;
+      }
+
+      @keyframes dashMove {
+        from { stroke-dashoffset: 8; }
+        to { stroke-dashoffset: 0; }
+      }
+
+      .vector-arrow.done {
+        stroke: #1e8e3e;
+        opacity: 0.6;
+      }
+
+      /* Link Deletion UI */
+      .link-delete-trigger {
+        cursor: pointer;
+        opacity: 0.3;
+        transition: opacity 0.2s, transform 0.1s;
+      }
+
+      .link-delete-trigger:hover {
+        opacity: 1;
+        transform: scale(1.1);
+      }
+
+      .link-delete-bg {
+        fill: var(--surface);
+        stroke: var(--ink-faint);
+        stroke-width: 1;
+      }
+
+      .link-delete-trigger:hover .link-delete-bg {
+        fill: var(--accent);
+        stroke: var(--accent);
+      }
+
+      .link-delete-text {
+        fill: var(--ink-muted);
+        font-size: 10px;
+        font-weight: bold;
+        text-anchor: middle;
+        dominant-baseline: central;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .link-delete-trigger:hover .link-delete-text {
+        fill: white;
+      }
+
+      .graph-controls {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        z-index: 10;
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .graph-btn {
+        background: var(--surface);
+        border: 1px solid var(--ink-faint);
+        padding: 0.4rem 0.6rem;
+        font-size: 0.7rem;
+        border-radius: var(--radius);
+        cursor: pointer;
+      }
+
+      .graph-btn:hover { background: var(--bg); }
+
+      .graph-view-container.is-fullscreen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: 2000;
+        margin: 0;
+        border: none;
+        border-radius: 0;
+        background: var(--bg);
+      }
+
+      .graph-btn.active {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+
+      /* Modal Styles */
+      .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(26, 24, 20, 0.4);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 3000;
+        backdrop-filter: blur(2px);
+      }
+
+      .modal-overlay.visible {
+        display: flex;
+      }
+
+      .modal {
+        background: var(--surface);
+        border: 1px solid var(--ink-faint);
+        border-radius: var(--radius);
+        width: 100%;
+        max-width: 400px;
+        padding: 2rem;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        animation: modalFadeUp 0.3s ease;
+      }
+
+      @keyframes modalFadeUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .modal-title {
+        font-family: 'Fraunces', serif;
+        font-size: 1.5rem;
+        font-weight: 200;
+        margin-bottom: 1.5rem;
+        color: var(--ink);
+      }
+
+      .modal-field {
+        margin-bottom: 1.5rem;
+      }
+
+      .modal-label {
+        display: block;
+        font-size: 0.65rem;
+        letter-spacing: .15em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+        margin-bottom: 0.5rem;
+      }
+
+      .modal-input {
+        width: 100%;
+        background: var(--bg);
+        border: 1px solid var(--ink-faint);
+        border-radius: var(--radius);
+        padding: 0.75rem;
+        font-family: 'DM Mono', monospace;
+        font-size: 0.85rem;
+        color: var(--ink);
+        outline: none;
+      }
+
+      .modal-input:focus {
+        border-color: var(--ink-muted);
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+        margin-top: 2rem;
+      }
+
+      .modal-btn {
+        padding: 0.6rem 1.2rem;
+        font-family: 'DM Mono', monospace;
+        font-size: 0.8rem;
+        border-radius: var(--radius);
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .modal-btn.primary {
+        background: var(--ink);
+        color: var(--bg);
+        border: none;
+      }
+
+      .modal-btn.primary:hover {
+        background: var(--accent);
+      }
+
+      .modal-btn.secondary {
+        background: none;
+        border: 1px solid var(--ink-faint);
+        color: var(--ink-muted);
+      }
+
+      .modal-btn.secondary:hover {
+        border-color: var(--ink-muted);
+        color: var(--ink);
+      }
+
+      .graph-legend {
+        position: absolute;
+        bottom: 1rem;
+        left: 1rem;
+        z-index: 10;
+        background: rgba(255, 254, 249, 0.9);
+        border: 1px solid var(--ink-faint);
+        padding: 0.6rem 0.8rem;
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        pointer-events: none;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.65rem;
+        color: var(--ink-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 500;
+      }
+
+      .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 1px solid var(--ink-faint);
+      }
+
+      .legend-dot.ready { background: #e6f7ff; border-color: #1890ff; }
+      .legend-dot.blocked { background: #fffbe6; border-color: #faad14; }
+      .legend-dot.done { background: #f6ffed; border-color: #1e8e3e; }
+
+      .tabs {
+        display: flex;
+        gap: 1.2rem;
+      }      .sort-container {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .sort-label {
+        font-size: .6rem;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+      }
+
+      .sort-select {
+        font-size: .68rem;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+        background: none;
+        border: none;
+        font-family: 'DM Mono', monospace;
+        cursor: pointer;
+        outline: none;
+        text-align: right;
+        padding: 0;
+      }
+
+      .sort-select:hover {
+        color: var(--ink);
+      }
+
+    .tab {
+      font-size: .68rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      cursor: pointer;
+      padding-bottom: 2px;
+      border-bottom: 1px solid transparent;
+      transition: color .2s, border-color .2s;
+      background: none;
+      border: none;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .tab.active {
+      color: var(--ink);
+      border-bottom: 1px solid var(--ink);
+    }
+
+    /* Task list */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      animation: fadeUp .5s .2s ease both;
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      background: var(--surface);
+      padding: .75rem .9rem;
+      border-radius: var(--radius);
+      transition: opacity .25s, background .2s;
+      animation: slideIn .25s ease both;
+    }
+
+    .task:hover { background: #fff; }
+
+    .task.done { opacity: .5; }
+
+    .task.removing {
+      animation: slideOut .25s ease forwards;
+    }
+
+    .task.dragging {
+      opacity: .35;
+    }
+
+    .task.drop-before {
+      box-shadow: inset 0 2px 0 var(--accent);
+    }
+
+    .task.drop-after {
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .task.drop-group {
+      box-shadow: inset 0 0 0 1px var(--accent);
+      background: #fff;
+    }
+
+    .task.project {
+      border: 1px solid var(--ink-faint);
+    }
+
+    .task.child {
+      margin-left: 1.25rem;
+    }
+
+    /* Checkbox */
+    .check {
+      width: 16px;
+      height: 16px;
+      border: 1px solid var(--ink-faint);
+      border-radius: 50%;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color .2s, background .2s;
+    }
+
+    .check:hover { border-color: var(--ink-muted); }
+
+    .task.done .check {
+      background: var(--done);
+      border-color: var(--done);
+    }
+
+    .check svg { display: none; }
+    .task.done .check svg { display: block; }
+
+    /* Text */
+    .task-text {
+      flex: 1;
+      font-size: .8rem;
+      line-height: 1.4;
+      color: var(--ink);
+      transition: color .2s;
+      cursor: default;
+      min-width: 0;
+      outline: none;
+    }
+
+    .task.done .task-text {
+      color: var(--done);
+      text-decoration: line-through;
+      text-decoration-color: var(--ink-faint);
+    }
+
+    .task.project .task-text {
+      font-weight: 500;
+    }
+
+    .task-text[contenteditable="true"] {
+      cursor: text;
+      box-shadow: inset 0 -1px 0 var(--ink-muted);
+    }
+
+    .project-badge {
+      flex-shrink: 0;
+      min-width: 1.8rem;
+      padding: .12rem .35rem;
+      border: 1px solid var(--ink-faint);
+      border-radius: 999px;
+      color: var(--ink-muted);
+      font-size: .65rem;
+      text-align: center;
+    }
+
+    .task-hardness {
+      position: relative;
+      width: 96px;
+      height: 26px;
+      flex-shrink: 0;
+      --hardness: 0%;
+      --hardness-color: #e6b8ad;
+    }
+
+    .task-score {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .65rem;
+      color: var(--hardness-color);
+      font-weight: 500;
+      text-shadow: 0 1px 0 rgba(255, 254, 249, 0.7);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .hardness-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      border-radius: 999px;
+      border: 1px solid var(--ink-faint);
+      background: linear-gradient(
+        to right,
+        var(--hardness-color) 0%,
+        var(--hardness-color) var(--hardness, 0%),
+        var(--surface) var(--hardness, 0%),
+        var(--surface) 100%
+      );
+      cursor: pointer;
+      outline: none;
+    }
+
+    .hardness-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 0;
+      height: 0;
+      opacity: 0;
+    }
+
+    .hardness-slider::-moz-range-thumb {
+      width: 0;
+      height: 0;
+      border: none;
+      opacity: 0;
+    }
+
+    .hardness-slider::-moz-range-track {
+      background: transparent;
+      border: none;
+    }
+
+    /* Delete btn */
+    .delete {
+      opacity: 0;
+      background: none;
+      border: none;
+      color: var(--ink-faint);
+      cursor: pointer;
+      font-size: .75rem;
+      padding: .1rem .2rem;
+      font-family: 'DM Mono', monospace;
+      transition: color .2s, opacity .2s;
+      line-height: 1;
+    }
+
+    .task:hover .delete { opacity: 1; }
+    .delete:hover { color: var(--accent); }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      padding: 3rem 0;
+      color: var(--ink-faint);
+      font-size: .75rem;
+      display: none;
+    }
+
+    .empty.visible { display: block; }
+
+    /* Footer */
+    footer {
+      margin-top: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: .65rem;
+      color: var(--ink-faint);
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      font-family: 'DM Mono', monospace;
+      font-size: .65rem;
+      color: var(--ink-faint);
+      cursor: pointer;
+      transition: color .2s;
+      padding: 0;
+    }
+
+    .clear-btn:hover { color: var(--accent); }
+
+    /* Animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-6px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes slideOut {
+      from { opacity: 1; transform: translateX(0); max-height: 60px; }
+      to   { opacity: 0; transform: translateX(6px); max-height: 0; padding: 0; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+      <div>
+        <p class="label">Today's list</p>
+        <h1>My <em>Tasks</em></h1>
+      </div>
+      <div class="view-toggle">
+        <button class="tab active" data-view="list">List</button>
+        <button class="tab" data-view="graph">Graph</button>
+        <button class="tab" data-view="json">JSON</button>
+      </div>
+    </div>
+    <p class="meta" id="dateline"></p>
+  </header>
+
+  <div class="input-row">
+    <button id="add-btn" style="flex: 1; padding: 0.8rem; font-size: 0.9rem;">+ Add New Task</button>
+  </div>
+
+  <div class="tabs-container">
+    <div class="tabs">
+      <button class="tab" data-filter="all">All</button>
+      <button class="tab active" data-filter="active">Active</button>
+      <button class="tab" data-filter="done">Done</button>
+    </div>
+    <div class="sort-container">
+      <span class="sort-label">Sort by:</span>
+      <select class="sort-select" id="sort-select">
+        <option value="manual">Manual</option>
+        <option value="alpha-asc">A-Z</option>
+        <option value="alpha-desc">Z-A</option>
+        <option value="hardness-asc">Easy First</option>
+        <option value="hardness-desc">Hard First</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="json-editor-container" id="json-editor-container">
+    <div class="json-controls">
+      <button class="json-btn" id="json-edit-btn">Edit JSON</button>
+      <button class="json-btn primary" id="json-save-btn" disabled>Save Changes</button>
+    </div>
+    <textarea class="json-textarea" id="json-textarea" spellcheck="false" readonly></textarea>
+  </div>
+
+  <div class="graph-view-container" id="graph-view-container">
+    <div class="graph-controls">
+      <button class="graph-btn" id="graph-fullscreen-btn">⛶ Fullscreen</button>
+      <button class="graph-btn" id="graph-add-ball-btn">+ Ball</button>
+      <button class="graph-btn" id="graph-add-boundary-btn">+ Boundary</button>
+      <button class="graph-btn" id="graph-reset-btn">Reset Layout</button>
+    </div>
+    <div class="graph-legend">
+      <div class="legend-item"><span class="legend-dot ready"></span> Ready</div>
+      <div class="legend-item"><span class="legend-dot blocked"></span> Blocked</div>
+      <div class="legend-item"><span class="legend-dot done"></span> Done</div>
+    </div>
+    <div id="graph-playground">
+      <svg id="graph-svg">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#8a8478" />
+          </marker>
+          <marker id="arrowhead-done" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#1e8e3e" />
+          </marker>
+        </defs>
+        <g id="graph-vectors-group"></g>
+      </svg>
+      <div id="graph-nodes"></div>
+    </div>
+  </div>
+
+  <div id="list-view-content">
+    <div class="task-list" id="task-list"></div>
+    <div class="empty" id="empty">nothing here yet.</div>
+  </div>
+
+  <footer>
+    <span id="count-label">0 tasks</span>
+    <span id="progress-label">0%</span>
+    <button class="clear-btn" id="clear-btn">clear completed</button>
+  </footer>
+
+</div>
+
+<!-- Add Task Modal -->
+<div class="modal-overlay" id="add-task-modal">
+  <div class="modal">
+    <h2 class="modal-title" id="modal-title">Add New Task</h2>
+    <div class="modal-field">
+      <label class="modal-label" for="modal-task-text">Task Description</label>
+      <input type="text" id="modal-task-text" class="modal-input" placeholder="What needs to be done?" autocomplete="off">
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Hardness: <span id="modal-hardness-value">50</span>%</label>
+      <div class="task-hardness" style="width: 100%; height: 32px;">
+        <span class="task-score" id="modal-hardness-score">50%</span>
+        <input class="hardness-slider" id="modal-hardness-slider" type="range" min="0" max="100" value="50" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="modal-cancel-btn">Cancel</button>
+      <button class="modal-btn primary" id="modal-confirm-btn">Add Task</button>
+    </div>
+  </div>
+</div>
+
+<script src="graph.js"></script>
+<script>
+  const STORAGE_KEY = 'minimal-tasks-v1';
+  const GENERATED_PAYLOAD = {
+    date: '14052026',
+    tasks: [
+      {
+        text: 'Update JWT validation in RenewOrder and DeleteUser to enforce the correct audience (CCELicensingClients) along with expiry checks based on UtcNow.',
+        hardness: 60
+      },
+      {
+        text: 'Verify RenewOrder and DeleteUser with invalid token, expired token, and audience-mismatch cases, and confirm they return the consolidated error codes now expected.',
+        hardness: 75
+      },
+      {
+        text: 'Trace how productId is resolved and validated in RenewOrder and DeleteUser, then align both flows so product validation uses a single consistent source and rule set.',
+        hardness: 90
+      },
+      {
+        text: 'Reuse existing token-related error responses in RenewOrder and DeleteUser instead of introducing endpoint-specific variants.',
+        hardness: 35
+      },
+      {
+        text: 'Confirm DeleteUser authorization rules for super admin versus order admin, and enforce scope so an order admin can only delete users within the relevant order if intended.',
+        hardness: 80
+      },
+      {
+        text: 'Finalize DeleteUser deletion behavior in the transaction flow, including whether all tokens and both active and inactive usage sessions should be removed, and whether deletion is per-order or across all orders for the user.',
+        hardness: 90
+      }
+    ],
+    notes: [
+      'Same-day source files were found in Docs, Notes, and Tasks.',
+      'Today’s notes indicate error codes were reduced and some existing codes were reused.',
+      'Existing DeleteUser planning notes lean toward deleting all related token and session data, but the order scope is still unclear.',
+      'Prior context says the bearer token was added to the response header and response payloads were trimmed.'
+    ],
+    followUp: [
+      'Check whether the recent JWT audience change has already been partially implemented in either flow before making further updates.',
+      'Compare today’s task list against Tasks/14052026.txt after implementation so resolved items are not carried forward.'
+    ],
+    openQuestions: [
+      'Should DeleteUser support both session-based and token-based authorization, or token-based only?',
+      'Should DeleteUser remove the user only from the specified orderId, or from all orders and licenses tied to that email?',
+      'Which exact reduced error-code set should be treated as the standard for these endpoints?'
+    ]
+  };
+  const GENERATED_META_KEY = 'minimal-tasks-generated-meta-v1';
+  let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let filter = 'active';
+  let sortBy = 'manual';
+  let view = 'list';
+
+  // Date
+  document.getElementById('dateline').textContent =
+    new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+
+  const listEl   = document.getElementById('task-list');
+  const emptyEl  = document.getElementById('empty');
+  const countEl  = document.getElementById('count-label');
+  const progressEl = document.getElementById('progress-label');
+  const addBtn   = document.getElementById('add-btn');
+  const clearBtn = document.getElementById('clear-btn');
+  const sortSelect = document.getElementById('sort-select');
+  const jsonEditorContainer = document.getElementById('json-editor-container');
+  const jsonTextarea = document.getElementById('json-textarea');
+  const jsonEditBtn = document.getElementById('json-edit-btn');
+  const jsonSaveBtn = document.getElementById('json-save-btn');
+  const listViewContent = document.getElementById('list-view-content');
+  const graphViewContainer = document.getElementById('graph-view-container');
+  const graphPlayground = document.getElementById('graph-playground');
+  const graphSvg = document.getElementById('graph-svg');
+  const graphNodes = document.getElementById('graph-nodes');
+  const graphAddBallBtn = document.getElementById('graph-add-ball-btn');
+  const graphAddBoundaryBtn = document.getElementById('graph-add-boundary-btn');
+  const graphResetBtn = document.getElementById('graph-reset-btn');
+  const graphFullscreenBtn = document.getElementById('graph-fullscreen-btn');
+
+  // Modal Elements
+  const addTaskModal = document.getElementById('add-task-modal');
+  const modalTitle = document.getElementById('modal-title');
+  const modalTaskInput = document.getElementById('modal-task-text');
+  const modalHardnessSlider = document.getElementById('modal-hardness-slider');
+  const modalHardnessValue = document.getElementById('modal-hardness-value');
+  const modalHardnessScore = document.getElementById('modal-hardness-score');
+  const modalCancelBtn = document.getElementById('modal-cancel-btn');
+  const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+
+  let activeModalCallback = null;
+
+  function openAddTaskModal(callback, isProject = false) {
+    modalTitle.textContent = isProject ? 'Add New Project' : 'Add New Task';
+    modalTaskInput.value = '';
+    modalTaskInput.placeholder = isProject ? 'Project Name' : 'What needs to be done?';
+    modalConfirmBtn.textContent = isProject ? 'Add Project' : 'Add Task';
+    
+    // Hide hardness for projects
+    const hardnessField = modalHardnessSlider.closest('.modal-field');
+    hardnessField.style.display = isProject ? 'none' : 'block';
+    
+    modalHardnessSlider.value = 50;
+    updateHardnessControl(modalHardnessSlider.closest('.task-hardness'), 50);
+    modalHardnessValue.textContent = '50';
+    
+    activeModalCallback = callback;
+    addTaskModal.classList.add('visible');
+    setTimeout(() => modalTaskInput.focus(), 100);
+  }
+
+  function closeAddTaskModal() {
+    addTaskModal.classList.remove('visible');
+    activeModalCallback = null;
+  }
+
+  modalCancelBtn.onclick = closeAddTaskModal;
+  
+  modalConfirmBtn.onclick = () => {
+    const text = modalTaskInput.value.trim();
+    if (!text) return;
+    
+    if (activeModalCallback) {
+      activeModalCallback({
+        text,
+        hardness: parseInt(modalHardnessSlider.value)
+      });
+    }
+    closeAddTaskModal();
+  };
+
+  modalTaskInput.onkeydown = (e) => {
+    if (e.key === 'Enter') modalConfirmBtn.onclick();
+    if (e.key === 'Escape') closeAddTaskModal();
+  };
+
+  modalHardnessSlider.oninput = (e) => {
+    const val = e.target.value;
+    modalHardnessValue.textContent = val;
+    updateHardnessControl(modalHardnessSlider.closest('.task-hardness'), val);
+  };
+
+  function getTaskStatus(task) {
+    if (task.done) return 'done';
+    const unfinishedDeps = (task.deps || []).filter(depId => {
+      const dep = tasks.find(t => t.id === depId);
+      return dep && !dep.done;
+    });
+    return unfinishedDeps.length > 0 ? 'blocked' : 'ready';
+  }
+
+  const graphApp = new GraphManager({
+    container: graphViewContainer,
+    playground: graphPlayground,
+    svg: graphSvg,
+    nodes: graphNodes,
+    vectorsGroup: document.getElementById('graph-vectors-group'),
+    getTasks: () => tasks,
+    save: () => save(),
+    toggle: (id) => toggle(id),
+    deleteTask: (id) => deleteTask(id),
+    isProject: isProject,
+    getChildTasks: getChildTasks,
+    escHtml: escHtml,
+    getTaskStatus: getTaskStatus,
+    openAddTaskModal: openAddTaskModal,
+    buttons: {
+      addBall: graphAddBallBtn,
+      addBoundary: graphAddBoundaryBtn,
+      reset: graphResetBtn,
+      fullscreen: graphFullscreenBtn
+    }
+  });
+
+  function updateSummary() {
+    const total = tasks.filter(t => !isProject(t));
+    const left = total.filter(t => !t.done).length;
+    const blocked = total.filter(t => getTaskStatus(t) === 'blocked').length;
+    const done = total.filter(t => t.done).length;
+    const pct = total.length === 0 ? 0 : Math.round((done / total.length) * 100);
+
+    countEl.textContent = `${left} tasks left · ${blocked} blocked`;
+    progressEl.textContent = `${pct}% complete`;
+  }
+  let isJsonEditing = false;
+
+  function updateJsonTextarea() {
+    if (isJsonEditing) return;
+    jsonTextarea.value = JSON.stringify(tasks, null, 2);
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    updateSummary();
+    updateJsonTextarea();
+  }
+
+  function syncFromJson() {
+    try {
+      const parsed = JSON.parse(jsonTextarea.value);
+      if (Array.isArray(parsed)) {
+        tasks = parsed;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        if (view === 'graph') graphApp.render(); else render();
+        return true;
+      }
+    } catch (e) {
+      alert('Invalid JSON format. Please check your syntax.');
+      return false;
+    }
+  }
+
+  jsonEditBtn.addEventListener('click', () => {
+    isJsonEditing = !isJsonEditing;
+    jsonTextarea.readOnly = !isJsonEditing;
+    jsonSaveBtn.disabled = !isJsonEditing;
+    jsonEditBtn.textContent = isJsonEditing ? 'Cancel Edit' : 'Edit JSON';
+    if (!isJsonEditing) {
+      updateJsonTextarea();
+    } else {
+      jsonTextarea.focus();
+    }
+  });
+
+  jsonSaveBtn.addEventListener('click', () => {
+    if (syncFromJson()) {
+      isJsonEditing = false;
+      jsonTextarea.readOnly = true;
+      jsonSaveBtn.disabled = true;
+      jsonEditBtn.textContent = 'Edit JSON';
+      
+      // Resolve overlaps after JSON sync if graph is active or initialized
+      if (graphApp) {
+        graphApp.resolveOverlaps();
+        if (view === 'graph') graphApp.render();
+      }
+      
+      updateSummary();
+    }
+  });
+
+  function sortItems(items, criteria) {
+    const sorted = [...items];
+    if (criteria === 'alpha-asc') {
+      sorted.sort((a, b) => getTaskText(a).localeCompare(getTaskText(b)));
+    } else if (criteria === 'alpha-desc') {
+      sorted.sort((a, b) => getTaskText(b).localeCompare(getTaskText(a)));
+    } else if (criteria === 'hardness-asc') {
+      sorted.sort((a, b) => (getTaskHardness(a) || 0) - (getTaskHardness(b) || 0));
+    } else if (criteria === 'hardness-desc') {
+      sorted.sort((a, b) => (getTaskHardness(b) || 0) - (getTaskHardness(a) || 0));
+    }
+    return sorted;
+  }
+
+  function normalizeTaskText(text) {
+    return String(text || '').trim().toLowerCase();
+  }
+
+  function isProject(task) {
+    return !!task && task.type === 'project';
+  }
+
+  function isStandaloneTask(task) {
+    return !!task && !isProject(task) && (task.parentId === null || task.parentId === undefined);
+  }
+
+  function getChildTasks(projectId) {
+    return tasks.filter(task => task.parentId === projectId);
+  }
+
+  function getVisibleTasks(source) {
+    return source.filter(task => {
+      if (isProject(task)) return true;
+      if (filter === 'all') return true;
+      return filter === 'done' ? task.done : !task.done;
+    });
+  }
+
+  function getTaskText(task) {
+    return typeof task === 'string' ? task : String(task && task.text || '').trim();
+  }
+
+  function getTaskHardness(task) {
+    const hardness = typeof task === 'object' ? task && task.hardness : null;
+    return Number.isFinite(hardness) ? Math.max(0, Math.min(100, Math.round(hardness))) : null;
+  }
+
+  function setHardness(id, hardness) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    task.hardness = Math.max(0, Math.min(100, Math.round(Number(hardness) || 0)));
+    save();
+  }
+
+  function updateHardnessControl(container, value) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    const lightness = 78 - Math.round(pct * 0.34);
+    const saturation = 54 + Math.round(pct * 0.12);
+    const hardnessColor = `hsl(12 ${saturation}% ${lightness}%)`;
+    container.style.setProperty('--hardness', `${pct}%`);
+    container.style.setProperty('--hardness-color', hardnessColor);
+    const scoreEl = container.querySelector('.task-score');
+    if (scoreEl) scoreEl.textContent = `${pct}%`;
+  }
+
+  function clearDropMarkers() {
+    listEl.querySelectorAll('.task').forEach(el => {
+      el.classList.remove('drop-before', 'drop-after', 'drop-group');
+    });
+  }
+
+  function createProjectTitle() {
+    const projectCount = tasks.filter(isProject).length + 1;
+    return `Project ${projectCount}`;
+  }
+
+  function groupTasksIntoProject(draggedId, targetId) {
+    const draggedTask = tasks.find(task => task.id === draggedId);
+    const targetTask = tasks.find(task => task.id === targetId);
+    if (!isStandaloneTask(draggedTask) || !isStandaloneTask(targetTask) || draggedId === targetId) return;
+
+    const draggedIndex = tasks.findIndex(task => task.id === draggedId);
+    const targetIndex = tasks.findIndex(task => task.id === targetId);
+    if (draggedIndex < 0 || targetIndex < 0) return;
+
+    const projectId = Date.now() + Math.floor(Math.random() * 1000);
+    const projectIndex = Math.min(draggedIndex, targetIndex);
+    const nextTasks = tasks.map(task => {
+      if (task.id === draggedId || task.id === targetId) {
+        return { ...task, parentId: projectId };
+      }
+      return task;
+    });
+
+    // AGENT: insert the new project at the earlier root position so grouping does not reshuffle unrelated tasks.
+    nextTasks.splice(projectIndex, 0, {
+      id: projectId,
+      text: createProjectTitle(),
+      done: false,
+      type: 'project',
+      open: true
+    });
+
+    tasks = nextTasks;
+    save();
+    render();
+  }
+
+  function addTaskToProject(taskId, projectId) {
+    const task = tasks.find(entry => entry.id === taskId);
+    const project = tasks.find(entry => entry.id === projectId);
+    if (!task || !project || isProject(task) || !isProject(project) || task.id === project.id) return;
+
+    tasks = tasks.map(entry => {
+      if (entry.id === taskId) return { ...entry, parentId: projectId };
+      if (entry.id === projectId) return { ...entry, open: true };
+      return entry;
+    });
+    save();
+    render();
+  }
+
+  function moveTaskToRoot(taskId, targetId, placeAfter) {
+    const taskIndex = tasks.findIndex(task => task.id === taskId);
+    const targetIndex = tasks.findIndex(task => task.id === targetId);
+    if (taskIndex < 0 || targetIndex < 0) return;
+
+    const [task] = tasks.splice(taskIndex, 1);
+    const nextTask = { ...task, parentId: null };
+    let insertIndex = tasks.findIndex(entry => entry.id === targetId);
+    if (insertIndex < 0) {
+      tasks.push(nextTask);
+    } else {
+      if (placeAfter) insertIndex += 1;
+      tasks.splice(insertIndex, 0, nextTask);
+    }
+
+    // AGENT: remove empty projects after moving their last child out so grouped rows do not linger without content.
+    tasks = tasks.filter(entry => !isProject(entry) || getChildTasks(entry.id).length > 0);
+    save();
+    render();
+  }
+
+  function moveTask(draggedId, targetId, placeAfter) {
+    if (draggedId === targetId) return;
+
+    const draggedTask = tasks.find(task => task.id === draggedId);
+    const targetTask = tasks.find(task => task.id === targetId);
+    if (!draggedTask || !targetTask || isProject(draggedTask) || isProject(targetTask)) return;
+
+    const draggedIndex = tasks.findIndex(task => task.id === draggedId);
+    const targetIndex = tasks.findIndex(task => task.id === targetId);
+    if (draggedIndex < 0 || targetIndex < 0) return;
+
+    const [movedTask] = tasks.splice(draggedIndex, 1);
+    const nextDraggedTask = {
+      ...movedTask,
+      parentId: targetTask.parentId === undefined ? null : targetTask.parentId
+    };
+    let insertIndex = tasks.findIndex(task => task.id === targetId);
+    if (insertIndex < 0) {
+      tasks.push(nextDraggedTask);
+      save();
+      render();
+      return;
+    }
+
+    if (placeAfter) insertIndex += 1;
+    tasks.splice(insertIndex, 0, nextDraggedTask);
+    save();
+    render();
+  }
+
+  function syncGeneratedTasks() {
+    if (!GENERATED_PAYLOAD.date || !Array.isArray(GENERATED_PAYLOAD.tasks) || GENERATED_PAYLOAD.tasks.length === 0) {
+      return;
+    }
+
+    const savedMeta = JSON.parse(localStorage.getItem(GENERATED_META_KEY) || '{}');
+    const generatedSignature = JSON.stringify({
+      date: GENERATED_PAYLOAD.date,
+      tasks: GENERATED_PAYLOAD.tasks
+    });
+
+    if (savedMeta.signature === generatedSignature) {
+      return;
+    }
+
+    const existingByText = new Map(tasks.map(task => [normalizeTaskText(task.text), task]));
+    const newGeneratedTasks = GENERATED_PAYLOAD.tasks.map((generatedTask, index) => {
+      const text = getTaskText(generatedTask);
+      const hardness = getTaskHardness(generatedTask);
+      const existing = existingByText.get(normalizeTaskText(text));
+      return {
+        id: existing ? existing.id : Date.now() + index,
+        text,
+        done: existing ? existing.done : false,
+        hardness
+      };
+    });
+
+    const mergedTasks = [...tasks];
+    newGeneratedTasks.forEach(task => {
+      const existingIndex = mergedTasks.findIndex(existing => normalizeTaskText(existing.text) === normalizeTaskText(task.text));
+      if (existingIndex >= 0) {
+        mergedTasks[existingIndex] = {
+          ...mergedTasks[existingIndex],
+          text: task.text,
+          hardness: task.hardness
+        };
+        return;
+      }
+
+      mergedTasks.unshift(task);
+    });
+
+    tasks = mergedTasks;
+    localStorage.setItem(GENERATED_META_KEY, JSON.stringify({
+      date: GENERATED_PAYLOAD.date,
+      signature: generatedSignature,
+      syncedAt: new Date().toISOString()
+    }));
+    save();
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    let roots = tasks.filter(task => task.parentId === null || task.parentId === undefined);
+    if (sortBy !== 'manual') {
+      roots = sortItems(roots, sortBy);
+    }
+    const shown = getVisibleTasks(roots);
+
+    shown.forEach(task => {
+      const el = document.createElement('div');
+      const childCount = isProject(task) ? getChildTasks(task.id).length : 0;
+      const hardness = task.hardness !== null && task.hardness !== undefined ? task.hardness : 0;
+      el.className = 'task' + (task.done ? ' done' : '') + (isProject(task) ? ' project' : '');
+      el.draggable = true;
+      el.dataset.taskId = String(task.id);
+      el.innerHTML = `
+        <div class="check" title="toggle">
+          ${isProject(task)
+            ? `<span>${task.open === false ? '+' : '-'}</span>`
+            : `<svg width="8" height="6" viewBox="0 0 8 6" fill="none"><path d="M1 3l2 2 4-4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+        </div>
+        <span class="task-text">${escHtml(task.text)}</span>
+        ${isProject(task) ? `<span class="project-badge">${childCount}</span>` : ''}
+        <div class="task-hardness">
+          <span class="task-score" title="task hardness">${hardness}%</span>
+          <input class="hardness-slider" type="range" min="0" max="100" value="${hardness}" aria-label="Task hardness" />
+        </div>
+        <button class="delete" title="remove">✕</button>
+      `;
+      el.addEventListener('dragstart', e => {
+        draggedTaskId = task.id;
+        el.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(task.id));
+        }
+      });
+      el.addEventListener('dragend', () => {
+        draggedTaskId = null;
+        el.classList.remove('dragging');
+        clearDropMarkers();
+      });
+      el.addEventListener('dragover', e => {
+        if (draggedTaskId === null || draggedTaskId === task.id) return;
+        e.preventDefault();
+        if (isProject(task)) {
+          el.classList.add('drop-group');
+          return;
+        }
+        const rect = el.getBoundingClientRect();
+        const zone = (e.clientY - rect.top) / rect.height;
+        el.classList.toggle('drop-before', zone < 0.3);
+        el.classList.toggle('drop-after', zone > 0.7);
+        el.classList.toggle('drop-group', zone >= 0.3 && zone <= 0.7);
+      });
+      el.addEventListener('dragleave', () => {
+        el.classList.remove('drop-before', 'drop-after', 'drop-group');
+      });
+      el.addEventListener('drop', e => {
+        if (draggedTaskId === null || draggedTaskId === task.id) return;
+        e.preventDefault();
+        clearDropMarkers();
+        if (isProject(task)) {
+          addTaskToProject(draggedTaskId, task.id);
+          return;
+        }
+
+        // AGENT: use the middle zone as the grouping gesture so dropping directly on a task can create or extend a group.
+        const draggedTask = tasks.find(entry => entry.id === draggedTaskId);
+        const rect = el.getBoundingClientRect();
+        const zone = (e.clientY - rect.top) / rect.height;
+        if (zone >= 0.3 && zone <= 0.7) {
+          if (isStandaloneTask(draggedTask) && isStandaloneTask(task)) {
+            groupTasksIntoProject(draggedTaskId, task.id);
+            return;
+          }
+
+          if (draggedTask && draggedTask.parentId && task.parentId) {
+            addTaskToProject(draggedTaskId, task.parentId);
+            return;
+          }
+        }
+
+        if (draggedTask && draggedTask.parentId && isStandaloneTask(task)) {
+          moveTaskToRoot(draggedTaskId, task.id, zone > 0.7);
+          return;
+        }
+
+        moveTask(draggedTaskId, task.id, zone > 0.7);
+      });
+      el.querySelector('.check').addEventListener('click', () => toggle(task.id));
+      const hardnessEl = el.querySelector('.task-hardness');
+      const hardnessSlider = el.querySelector('.hardness-slider');
+      el.querySelector('.check').draggable = false;
+      hardnessEl.draggable = false;
+      hardnessSlider.draggable = false;
+      el.querySelector('.delete').draggable = false;
+      updateHardnessControl(hardnessEl, hardness);
+      hardnessSlider.addEventListener('input', e => {
+        const value = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+        updateHardnessControl(hardnessEl, value);
+      });
+      hardnessSlider.addEventListener('change', e => setHardness(task.id, e.target.value));
+      bindInlineEditor(el.querySelector('.task-text'), task);
+      el.querySelector('.delete').addEventListener('click', () => remove(task.id, el));
+      listEl.appendChild(el);
+
+      if (isProject(task) && task.open !== false) {
+        let children = getChildTasks(task.id);
+        if (sortBy !== 'manual') {
+          children = sortItems(children, sortBy);
+        }
+        getVisibleTasks(children).forEach(child => {
+          const childEl = document.createElement('div');
+          const childHardness = child.hardness !== null && child.hardness !== undefined ? child.hardness : 0;
+          childEl.className = 'task child' + (child.done ? ' done' : '');
+          childEl.draggable = true;
+          childEl.dataset.taskId = String(child.id);
+          childEl.innerHTML = `
+            <div class="check" title="toggle">
+              <svg width="8" height="6" viewBox="0 0 8 6" fill="none"><path d="M1 3l2 2 4-4" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="task-text">${escHtml(child.text)}</span>
+            <div class="task-hardness">
+              <span class="task-score" title="task hardness">${childHardness}%</span>
+              <input class="hardness-slider" type="range" min="0" max="100" value="${childHardness}" aria-label="Task hardness" />
+            </div>
+            <button class="delete" title="remove">x</button>
+          `;
+          childEl.addEventListener('dragstart', e => {
+            draggedTaskId = child.id;
+            childEl.classList.add('dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(child.id));
+            }
+          });
+          childEl.addEventListener('dragend', () => {
+            draggedTaskId = null;
+            childEl.classList.remove('dragging');
+            clearDropMarkers();
+          });
+          childEl.addEventListener('dragover', e => {
+            if (draggedTaskId === null || draggedTaskId === child.id) return;
+            e.preventDefault();
+            const rect = childEl.getBoundingClientRect();
+            const zone = (e.clientY - rect.top) / rect.height;
+            childEl.classList.toggle('drop-before', zone < 0.3);
+            childEl.classList.toggle('drop-after', zone > 0.7);
+            childEl.classList.toggle('drop-group', zone >= 0.3 && zone <= 0.7);
+          });
+          childEl.addEventListener('dragleave', () => {
+            childEl.classList.remove('drop-before', 'drop-after', 'drop-group');
+          });
+          childEl.addEventListener('drop', e => {
+            if (draggedTaskId === null || draggedTaskId === child.id) return;
+            e.preventDefault();
+            clearDropMarkers();
+            const rect = childEl.getBoundingClientRect();
+            const zone = (e.clientY - rect.top) / rect.height;
+            if (zone >= 0.3 && zone <= 0.7) {
+              addTaskToProject(draggedTaskId, child.parentId);
+              return;
+            }
+            moveTask(draggedTaskId, child.id, zone > 0.7);
+          });
+          childEl.querySelector('.check').addEventListener('click', () => toggle(child.id));
+          const childHardnessEl = childEl.querySelector('.task-hardness');
+          const childHardnessSlider = childEl.querySelector('.hardness-slider');
+          childEl.querySelector('.check').draggable = false;
+          childHardnessEl.draggable = false;
+          childHardnessSlider.draggable = false;
+          childEl.querySelector('.delete').draggable = false;
+          updateHardnessControl(childHardnessEl, childHardness);
+          childHardnessSlider.addEventListener('input', e => {
+            const value = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+            updateHardnessControl(childHardnessEl, value);
+          });
+          childHardnessSlider.addEventListener('change', e => setHardness(child.id, e.target.value));
+          bindInlineEditor(childEl.querySelector('.task-text'), child);
+          childEl.querySelector('.delete').addEventListener('click', () => remove(child.id, childEl));
+          listEl.appendChild(childEl);
+        });
+      }
+    });
+
+    const active = tasks.filter(t => !isProject(t) && !t.done).length;
+    const completed = tasks.filter(t => !isProject(t) && t.done).length;
+    const completionPct = active + completed === 0 ? 0 : Math.round((completed / (active + completed)) * 100);
+    countEl.textContent = `${active} task${active !== 1 ? 's' : ''} left`;
+    progressEl.textContent = `${completionPct}% complete`;
+    emptyEl.classList.toggle('visible', shown.length === 0);
+  }
+
+  function addTask() {
+    openAddTaskModal((data) => {
+      tasks.unshift({
+        id: Date.now(),
+        text: data.text,
+        done: false,
+        hardness: data.hardness
+      });
+      save();
+      render();
+    });
+  }
+
+  function toggle(id) {
+    const t = tasks.find(t => t.id === id);
+    if (!t) return;
+    if (isProject(t)) {
+      t.open = t.open === false ? true : false;
+      save();
+      if (view === 'graph') graphApp.render(); else render();
+      return;
+    }
+    t.done = !t.done;
+    save();
+    if (view === 'graph') graphApp.render(); else render();
+  }
+
+  function renameTask(id, text) {
+    const nextText = text.trim();
+    if (!nextText) {
+      if (view === 'graph') graphApp.render(); else render();
+      return;
+    }
+    const task = tasks.find(entry => entry.id === id);
+    if (!task) return;
+    task.text = nextText;
+    save();
+    if (view === 'graph') graphApp.render(); else render();
+  }
+
+  function bindInlineEditor(node, task) {
+    let initialText = task.text;
+    let editing = false;
+
+    node.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      initialText = task.text;
+      editing = true;
+      node.setAttribute('contenteditable', 'true');
+      node.focus();
+      document.getSelection()?.selectAllChildren(node);
+    });
+
+    node.addEventListener('keydown', e => {
+      if (!editing) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        node.blur();
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        node.textContent = initialText;
+        editing = false;
+        node.setAttribute('contenteditable', 'false');
+        node.blur();
+      }
+    });
+
+    node.addEventListener('blur', () => {
+      if (!editing) return;
+      editing = false;
+      node.setAttribute('contenteditable', 'false');
+      renameTask(task.id, node.textContent || '');
+    });
+  }
+
+  function deleteTask(id) {
+    const removingTask = tasks.find(task => task.id === id);
+    if (!removingTask) return;
+    
+    if (isProject(removingTask)) {
+      // promote children to the root when deleting a project so grouping removal is not destructive.
+      tasks = tasks
+        .filter(task => task.id !== id)
+        .map(task => task.parentId === id ? { ...task, parentId: null } : task);
+    } else {
+      tasks = tasks.filter(t => t.id !== id);
+      const parentProject = removingTask && removingTask.parentId ? tasks.find(task => task.id === removingTask.parentId) : null;
+      if (parentProject && getChildTasks(parentProject.id).length === 0) {
+        tasks = tasks.filter(task => task.id !== parentProject.id);
+      }
+      // Remove this task from any deps arrays
+      tasks.forEach(t => {
+        if (t.deps) t.deps = t.deps.filter(d => d !== id);
+      });
+    }
+    save();
+  }
+
+  function remove(id, el) {
+    el.classList.add('removing');
+    el.addEventListener('animationend', () => {
+      deleteTask(id);
+      if (view === 'graph') graphApp.render(); else render();
+    }, { once: true });
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  addBtn.addEventListener('click', addTask);
+
+  sortSelect.addEventListener('change', e => {
+    sortBy = e.target.value;
+    render();
+  });
+
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      view = btn.dataset.view;
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      
+      if (view === 'json') {
+        updateJsonTextarea();
+        jsonEditorContainer.classList.add('visible');
+        listViewContent.style.display = 'none';
+        graphViewContainer.classList.remove('visible');
+      } else if (view === 'graph') {
+        graphViewContainer.classList.add('visible');
+        listViewContent.style.display = 'none';
+        jsonEditorContainer.classList.remove('visible');
+        // Default to fullscreen when switching to graph view
+        if (!graphViewContainer.classList.contains('is-fullscreen')) {
+          graphFullscreenBtn.click();
+        } else {
+          graphApp.render();
+        }
+      } else {
+        graphViewContainer.classList.remove('visible');
+        listViewContent.style.display = 'block';
+        jsonEditorContainer.classList.remove('visible');
+        render();
+      }
+    });
+  });
+
+  document.querySelectorAll('.tab[data-filter]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      filter = tab.dataset.filter;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      render();
+    });
+  });
+
+  clearBtn.addEventListener('click', () => {
+    tasks = tasks.filter(t => !t.done);
+    save(); 
+    if (view === 'graph') graphApp.render(); else render();
+  });
+
+  syncGeneratedTasks();
+  render();
+</script>
+</body>
+</html>

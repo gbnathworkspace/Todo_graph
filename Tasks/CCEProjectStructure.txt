@@ -1,0 +1,5 @@
+•	Service Layer (WCF endpoints, business logic)
+•	Data Access Layer (DBUtils, etc.)
+•	Utility Layer (encryption, helpers)
+•	Contract Layer (interfaces, data contracts)
+•	Configuration/Resource Layer (config, templates)

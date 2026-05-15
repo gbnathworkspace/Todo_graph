@@ -1,0 +1,26 @@
+DeleteUser(string emailId)
+
+	Delete Tokens:
+		- Delete Tokens with status as 'Expired' alone or also 'Pass'?
+	
+	Delete Usage:
+		- Delete Both Active and InActive sessions.?
+	
+	Delete Users:
+		- Delete UserDetails permanent.
+	
+	Delete Userlicenses:
+		- delete the user Across Orders?
+		- delete the user within a Order?
+	
+	Delete Organizations:
+		- Don't delete this. (admin at last).
+	
+	Delete DomainLicenses:
+		- Don't delete this. (admin at last).
+	
+	Delete Orders:
+		- Don't delete this. (order admin will be at last).
+
+	
+	

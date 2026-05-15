@@ -1,0 +1,5 @@
+--last 3 months user usage delete query.
+
+DELETE FROM Usage
+WHERE SessionEndTime is not null
+AND SessionEndTime < DATEADD(month, -3, GETDATE())

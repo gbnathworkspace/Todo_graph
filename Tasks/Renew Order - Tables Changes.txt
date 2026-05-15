@@ -1,0 +1,37 @@
+Tables || Changes
+
+Orders	|| adds new order || creates linkage in old row with new row
+Organizations	|| no orderid
+Tokens	|| no orderid
+Usage	|| no need to change old data, new data may be handled.
+
+
+
+
+
+DomainLicenses	|| need to update old orderids with new orderids( there is deletedomain in the domain license table but its not used.) 
+1. whether particular domain needed to check while updating the order id(is that case is even possible) -> yes its possible with the current wcf setup. 
+
+(deletedomain is null, domain = ?) (suppose if the mutliple domains have been inserted with same order id then its needed to change all the domains associated with the orderid not just the intended. . .(what is the intended order id..))
+
+new domain license can be added..?
+
+
+
+
+UserLicenses	|| need to update old orderids with new orderids( 1a. not for all users, but can be done for users who are not deleted.)
+1. also here whethe email id is needed to be check.
+
+
+
+
+
+Users	|| no orderid
+
+
+
+Some errors like Cant Renew as its new, Can't Renew an row with the nextOrderId filled.
+
+also need to update the old data in orders table for the linkage.
+
+

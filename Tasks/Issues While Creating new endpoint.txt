@@ -1,0 +1,39 @@
+Issues While Creating new endpoint:
+ - have to resolve structurly the apis, ...
+
+
+Project Structure :
+ - seperate service endpoints based on responsibility
+ - Need a Repository class for table.
+
+ - better for db related changes of a table.(if repository is used for per table)
+
+
+Current Project Structure:
+
+-------Interface--------('signatures', 'contracts')
+	  |
+	  |
+	  |
+-------Implementation---('business logics', 'queries', 'DBUtils')
+
+
+Propsed Project Structue:
+
+-------Interface--------('signatures', 'contracts')
+	  |
+	  |
+	  |
+-------Implementation---('business logics')
+          |
+          |
+          |
+-------Data Access Layer---('table queries')
+
+
+
+
+
+
+
+

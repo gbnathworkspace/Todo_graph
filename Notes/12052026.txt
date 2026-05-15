@@ -1,0 +1,4 @@
+need to update the jwt audience step in the validation of renewOrder, deleteUser
+- one thing we can get the prodcut id from the internal itself i guess, then we can use the product id to valid  the product also.
+
+- also use preexisting erroces like -> invalid tokens in somewhere in the code.

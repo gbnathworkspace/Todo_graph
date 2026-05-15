@@ -1,0 +1,4 @@
+Capture: flagged every meaningful fragment
+Clarify: decoded shorthand and half-formed thoughts
+Categorize: bug vs. observation vs. open question
+Pattern: spotted the missing link between login and license creation

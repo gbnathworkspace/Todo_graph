@@ -1,0 +1,31 @@
+    [Flags]
+    public enum Permission
+    {
+        None = 0,
+        Read = 1 << 0,     // 1 0001
+        Create = 1 << 1,   // 2 0010
+        Update = 1 << 2,   // 4 0100
+        Delete = 1 << 3,   // 8 1000
+    }
+
+    public enum Resource
+    {
+        User,
+        Order,
+        Organization
+    }
+
+    public class AccessPermissions
+    {
+        public List<ResourcePermissions> Permissions { get; set; }
+
+        public AccessPermissions()
+        {
+            Permissions = new List<ResourcePermissions>();
+        }
+
+        public bool HasPermission(Resource resource, Permission action)
+        {
+            return this.Permissions.Any(p => p.Resource == resource && p.Permission == action);
+        }
+    }

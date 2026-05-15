@@ -1,0 +1,401 @@
+You are an expert JavaScript debugger. I have a GraphManager class with a node graph UI.
+
+## Problem
+When dragging from node A to node B to create a dependency link, the live pointer line disappears after drop and the arrow only appears after a node is moved — not immediately.
+
+## Root Cause
+In `onMouseUp` inside `startLinking`, `render()` is called which rebuilds the DOM but does not immediately repopulate the SVG vectors. The arrow exists in data but is not visually drawn until something triggers `updateVectors()` again.
+
+## Fix
+In `onMouseUp`, after calling `addDependency`, call `updateVectors()` immediately. Also remove the unnecessary `render()` call since no node positions changed — only a dependency was added, so a full DOM rebuild is wasteful.
+
+### Before
+```js
+if (currentTargetBall) {
+  currentTargetBall.classList.remove('potential-target');
+  const targetId = Number(currentTargetBall.id.replace('ball-', ''));
+  if (targetId && targetId !== sourceTask.id) {
+    this.addDependency(targetId, sourceTask.id);
+  }
+}
+this.activeLinkingSource = null;
+this.render();
+```
+
+### After
+```js
+if (currentTargetBall) {
+  currentTargetBall.classList.remove('potential-target');
+  const targetId = Number(currentTargetBall.id.replace('ball-', ''));
+  if (targetId && targetId !== sourceTask.id) {
+    this.addDependency(targetId, sourceTask.id);
+    this.updateVectors(); // ✅ draw arrow immediately
+  }
+}
+this.activeLinkingSource = null;
+// ✅ removed render() — no structural change, updateVectors() is sufficient
+```
+
+## Task
+Apply only this fix to the full GraphManager class below. Do not change anything else. Return the complete corrected class.
+
+## Full Source
+```js
+class GraphManager {
+  constructor(api) {
+    this.api = api;
+    this.container = api.container;
+    this.playground = api.playground;
+    this.svg = api.svg;
+    this.nodes = api.nodes;
+    this.vectorsGroup = api.vectorsGroup;
+    
+    this.activeLinkingSource = null;
+    this.tempLinkLine = null;
+    this.isPanning = false;
+    this.draggedBall = null;
+    this.dragOffset = { x: 0, y: 0 };
+    this.panStartX = 0;
+    this.panStartY = 0;
+    this.scrollLeft = 0;
+    this.scrollTop = 0;
+
+    const savedPan = localStorage.getItem('graph-pan-v1');
+    if (savedPan) {
+      try {
+        const { left, top } = JSON.parse(savedPan);
+        this.container.scrollLeft = left;
+        this.container.scrollTop = top;
+      } catch (e) {}
+    }
+
+    this.init();
+  }
+
+  init() {
+    if (this.api.buttons.fullscreen) {
+      this.api.buttons.fullscreen.onclick = () => {
+        const isFS = this.container.classList.toggle('is-fullscreen');
+        this.api.buttons.fullscreen.textContent = isFS ? '✖ Exit Fullscreen' : '⛶ Fullscreen';
+        this.api.buttons.fullscreen.classList.toggle('active', isFS);
+        document.body.style.overflow = isFS ? 'hidden' : '';
+        if (isFS) this.render();
+      };
+    }
+
+    if (this.api.buttons.addBall) {
+      this.api.buttons.addBall.onclick = () => {
+        const text = prompt('Task text:');
+        if (!text) return;
+        const tasks = this.api.getTasks();
+        tasks.push({
+          id: Date.now(),
+          text,
+          done: false,
+          hardness: 50,
+          parentId: null,
+          deps: [],
+          x: 100 + Math.random() * 400,
+          y: 100 + Math.random() * 400
+        });
+        this.api.save();
+        this.render();
+      };
+    }
+
+    if (this.api.buttons.addBoundary) {
+      this.api.buttons.addBoundary.onclick = () => {
+        const text = prompt('Project name:');
+        if (!text) return;
+        this.api.getTasks().push({
+          id: Date.now(),
+          text,
+          done: false,
+          type: 'project',
+          open: true,
+          parentId: null,
+          x: 100,
+          y: 100
+        });
+        this.api.save();
+        this.render();
+      };
+    }
+
+    if (this.api.buttons.reset) {
+      this.api.buttons.reset.onclick = () => {
+        this.api.getTasks().forEach((t, i) => {
+          t.x = 150 + (i % 5) * 200;
+          t.y = 150 + Math.floor(i / 5) * 200;
+        });
+        this.api.save();
+        this.render();
+      };
+    }
+
+    this.playground.addEventListener('mousedown', e => {
+      if (e.target !== this.playground && e.target !== this.svg && !e.target.classList.contains('project-boundary')) return;
+      this.isPanning = true;
+      this.panStartX = e.pageX - this.container.offsetLeft;
+      this.panStartY = e.pageY - this.container.offsetTop;
+      this.scrollLeft = this.container.scrollLeft;
+      this.scrollTop = this.container.scrollTop;
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (this.isPanning) {
+        e.preventDefault();
+        const x = e.pageX - this.container.offsetLeft;
+        const y = e.pageY - this.container.offsetTop;
+        this.container.scrollLeft = this.scrollLeft - (x - this.panStartX);
+        this.container.scrollTop = this.scrollTop - (y - this.panStartY);
+      }
+
+      if (this.draggedBall) {
+        this.draggedBall.x = e.clientX - this.dragOffset.x;
+        this.draggedBall.y = e.clientY - this.dragOffset.y;
+        const ballEl = document.getElementById(`ball-${this.draggedBall.id}`);
+        if (ballEl) {
+          ballEl.style.left = `${this.draggedBall.x}px`;
+          ballEl.style.top = `${this.draggedBall.y}px`;
+        }
+        const midX = this.draggedBall.x + 50;
+        const midY = this.draggedBall.y + 50;
+        let targetProject = null;
+        this.api.getTasks().filter(this.api.isProject).forEach(p => {
+          const boundary = document.getElementById(`boundary-${p.id}`);
+          if (!boundary) return;
+          boundary.style.borderColor = '';
+          const rect = {
+            left: parseFloat(boundary.style.left),
+            top: parseFloat(boundary.style.top),
+            width: parseFloat(boundary.style.width),
+            height: parseFloat(boundary.style.height)
+          };
+          if (midX > rect.left && midX < rect.left + rect.width &&
+              midY > rect.top && midY < rect.top + rect.height) {
+            targetProject = boundary;
+          }
+        });
+        if (targetProject) targetProject.style.borderColor = 'var(--accent)';
+        this.updateVectors();
+        this.updateBoundaries();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (this.isPanning) {
+        this.isPanning = false;
+        localStorage.setItem('graph-pan-v1', JSON.stringify({
+          left: this.container.scrollLeft,
+          top: this.container.scrollTop
+        }));
+      }
+
+      if (this.draggedBall) {
+        const ballEl = document.getElementById(`ball-${this.draggedBall.id}`);
+        if (ballEl) ballEl.classList.remove('is-dragging');
+        const midX = this.draggedBall.x + 50;
+        const midY = this.draggedBall.y + 50;
+        let newParentId = null;
+        this.api.getTasks().filter(this.api.isProject).forEach(p => {
+          const boundary = document.getElementById(`boundary-${p.id}`);
+          if (!boundary) return;
+          boundary.style.borderColor = '';
+          const rect = {
+            left: parseFloat(boundary.style.left),
+            top: parseFloat(boundary.style.top),
+            width: parseFloat(boundary.style.width),
+            height: parseFloat(boundary.style.height)
+          };
+          if (midX > rect.left && midX < rect.left + rect.width &&
+              midY > rect.top && midY < rect.top + rect.height) {
+            newParentId = p.id;
+          }
+        });
+        if (this.draggedBall.parentId !== newParentId) {
+          this.draggedBall.parentId = newParentId;
+          this.render();
+        }
+        this.draggedBall = null;
+        this.api.save();
+      }
+    });
+  }
+
+  render() {
+    this.container = document.getElementById('graph-view-container');
+    this.playground = document.getElementById('graph-playground');
+    this.svg = document.getElementById('graph-svg');
+    this.nodes = document.getElementById('graph-nodes');
+    this.vectorsGroup = document.getElementById('graph-vectors-group');
+    
+    this.nodes.innerHTML = '';
+    const tasks = this.api.getTasks();
+    const projects = tasks.filter(this.api.isProject);
+    const balls = tasks.filter(t => !this.api.isProject(t));
+
+    tasks.forEach((t, i) => {
+      if (t.x === undefined) t.x = 150 + (i % 5) * 200;
+      if (t.y === undefined) t.y = 150 + Math.floor(i / 5) * 200;
+    });
+
+    projects.forEach(p => {
+      const boundary = document.createElement('div');
+      boundary.className = 'project-boundary';
+      boundary.id = `boundary-${p.id}`;
+      boundary.innerHTML = `<span class="project-boundary-label">${this.api.escHtml(p.text)}</span>`;
+      this.nodes.appendChild(boundary);
+    });
+
+    balls.forEach(t => {
+      const ball = document.createElement('div');
+      const status = this.api.getTaskStatus(t);
+      ball.className = `task-ball ${status}${t.done ? ' done' : ''}`;
+      ball.id = `ball-${t.id}`;
+      ball.style.left = `${t.x}px`;
+      ball.style.top = `${t.y}px`;
+      ball.innerHTML = `
+        <span class="ball-text">${this.api.escHtml(t.text)}</span>
+        <span class="ball-status">${status}</span>
+        <div class="link-handle" title="Drag to create dependency"></div>
+      `;
+      ball.onmousedown = (e) => {
+        if (e.target.classList.contains('link-handle')) {
+          this.startLinking(t, e);
+          return;
+        }
+        this.draggedBall = t;
+        this.dragOffset.x = e.clientX - t.x;
+        this.dragOffset.y = e.clientY - t.y;
+        ball.classList.add('is-dragging');
+        e.stopPropagation();
+      };
+      ball.ondblclick = (e) => {
+        this.api.toggle(t.id);
+        e.stopPropagation();
+      };
+      this.nodes.appendChild(ball);
+    });
+
+    this.updateBoundaries();
+    this.updateVectors();
+  }
+
+  startLinking(sourceTask, e) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.activeLinkingSource = sourceTask;
+    this.tempLinkLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    this.tempLinkLine.setAttribute('class', 'vector-arrow active');
+    this.svg.appendChild(this.tempLinkLine);
+
+    let currentTargetBall = null;
+
+    const onMouseMove = (me) => {
+      const rect = this.playground.getBoundingClientRect();
+      const x1 = sourceTask.x + 50;
+      const y1 = sourceTask.y + 50;
+      const x2 = (me.clientX - rect.left) + this.container.scrollLeft;
+      const y2 = (me.clientY - rect.top) + this.container.scrollTop;
+      this.tempLinkLine.setAttribute('x1', x1);
+      this.tempLinkLine.setAttribute('y1', y1);
+      this.tempLinkLine.setAttribute('x2', x2);
+      this.tempLinkLine.setAttribute('y2', y2);
+
+      const targetEl = document.elementFromPoint(me.clientX, me.clientY);
+      const ballEl = targetEl ? targetEl.closest('.task-ball') : null;
+      if (currentTargetBall) currentTargetBall.classList.remove('potential-target');
+      if (ballEl && ballEl.id !== `ball-${sourceTask.id}`) {
+        currentTargetBall = ballEl;
+        currentTargetBall.classList.add('potential-target');
+      } else {
+        currentTargetBall = null;
+      }
+    };
+
+    const onMouseUp = (me) => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      if (this.tempLinkLine) {
+        this.tempLinkLine.remove();
+        this.tempLinkLine = null;
+      }
+      if (currentTargetBall) {
+        currentTargetBall.classList.remove('potential-target');
+        const targetId = Number(currentTargetBall.id.replace('ball-', ''));
+        if (targetId && targetId !== sourceTask.id) {
+          this.addDependency(targetId, sourceTask.id);
+        }
+      }
+      this.activeLinkingSource = null;
+      this.render();
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  addDependency(taskId, depId) {
+    const tasks = this.api.getTasks();
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+    if (!task.deps) task.deps = [];
+    if (!task.deps.includes(depId)) {
+      task.deps.push(depId);
+      this.api.save();
+    }
+  }
+
+  updateVectors() {
+    this.vectorsGroup = document.getElementById('graph-vectors-group');
+    if (!this.vectorsGroup) return;
+    this.vectorsGroup.innerHTML = '';
+    const tasks = this.api.getTasks();
+    tasks.forEach(t => {
+      if (!this.api.isProject(t) && t.deps) {
+        t.deps.forEach(depId => {
+          const dep = tasks.find(d => d.id === depId);
+          if (dep && dep.x !== undefined && t.x !== undefined) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            const x1 = dep.x + 50;
+            const y1 = dep.y + 50;
+            const x2 = t.x + 50;
+            const y2 = t.y + 50;
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < 10) return;
+            const angle = Math.atan2(dy, dx);
+            line.setAttribute('class', `vector-arrow${dep.done ? ' done' : ''}`);
+            line.setAttribute('x1', x1 + Math.cos(angle) * 50);
+            line.setAttribute('y1', y1 + Math.sin(angle) * 50);
+            line.setAttribute('x2', x2 - Math.cos(angle) * 55);
+            line.setAttribute('y2', y2 - Math.sin(angle) * 55);
+            this.vectorsGroup.appendChild(line);
+          }
+        });
+      }
+    });
+  }
+
+  updateBoundaries() {
+    this.api.getTasks().filter(this.api.isProject).forEach(p => {
+      const boundary = document.getElementById(`boundary-${p.id}`);
+      if (!boundary) return;
+      const children = this.api.getChildTasks(p.id);
+      if (children.length > 0) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        children.forEach(c => {
+          minX = Math.min(minX, c.x); minY = Math.min(minY, c.y);
+          maxX = Math.max(maxX, c.x + 100); maxY = Math.max(maxY, c.y + 100);
+        });
+        boundary.style.left = `${minX - 40}px`;
+        boundary.style.top = `${minY - 40}px`;
+        boundary.style.width = `${maxX - minX + 80}px`;
+        boundary.style.height = `${maxY - minY + 80}px`;
+      }
+    });
+  }
+}
+```

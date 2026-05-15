@@ -1,0 +1,73 @@
+You are an expert JavaScript debugger working on GraphManager in graph.js.
+
+## Problem
+Two visual bugs with dependency arrows:
+
+1. The live drag line appears RED and DASHED instead of green (same style as 
+   the final arrow). This is because the tempLinkLine has class 'vector-arrow active'
+   but the CSS for 'active' is likely red/dashed. It should visually match the 
+   final green arrow style during drag.
+
+2. After drop, the permanent green arrow only appears correctly after multiple 
+   drag attempts. This is because updateVectors() clears vectorsGroup.innerHTML 
+   but the stale tempLinkLine (direct child of svg, not vectorsGroup) interferes 
+   with rendering on first attempts.
+
+## Fix 1 — tempLinkLine class
+In startLinking(), change the tempLinkLine class from 'vector-arrow active' 
+to just 'vector-arrow' so it matches the final arrow style exactly:
+
+FIND:
+  this.tempLinkLine.setAttribute('class', 'vector-arrow active');
+
+REPLACE:
+  this.tempLinkLine.setAttribute('class', 'vector-arrow');
+
+## Fix 2 — guarantee tempLinkLine cleanup before updateVectors
+In onMouseUp inside startLinking(), ensure tempLinkLine is fully removed 
+from the DOM BEFORE calling updateVectors(), and also call 
+this.vectorsGroup.innerHTML = '' to force a clean slate:
+
+FIND:
+  if (this.tempLinkLine) {
+    this.tempLinkLine.remove();
+    this.tempLinkLine = null;
+  }
+
+  if (currentTargetBall) {
+    ...
+    this.addDependency(targetId, sourceTask.id);
+    this.updateVectors();
+  }
+
+REPLACE:
+  if (this.tempLinkLine) {
+    this.tempLinkLine.remove();
+    this.tempLinkLine = null;
+  }
+
+  // Force clean SVG state before redrawing permanent arrows
+  const vg = document.getElementById('graph-vectors-group');
+  if (vg) vg.innerHTML = '';
+
+  if (currentTargetBall) {
+    ...
+    this.addDependency(targetId, sourceTask.id);
+    this.updateVectors();
+  }
+
+## Fix 3 — re-fetch svg in startLinking (already identified)
+At top of startLinking(), re-fetch live svg reference:
+
+FIND:
+  this.activeLinkingSource = sourceTask;
+  this.tempLinkLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+
+REPLACE:
+  this.activeLinkingSource = sourceTask;
+  this.svg = document.getElementById('graph-svg');
+  this.tempLinkLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+
+## Task
+Apply all three fixes to graph.js. Do not change anything else.
+Return the complete corrected startLinking() method only for confirmation.

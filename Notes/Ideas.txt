@@ -1,0 +1,5 @@
+Problem in Renew licensing
+
+when we want to add a change for a field when its connected with multiple tables, not even with the FK, its hard to track for it, .
+
+there is no sepearate class for each table, all tightly binded.

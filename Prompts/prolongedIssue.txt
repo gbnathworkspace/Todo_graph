@@ -1,0 +1,71 @@
+You are an expert JavaScript debugger working on GraphManager in graph.js.
+
+## Real Root Cause
+The SVG element (#graph-svg) has no width/height set at render time.
+Browsers default SVG to 300x150px. updateVectors() tries to set width/height
+BUT it does so AFTER appending lines — so the lines are drawn into a 
+mis-sized viewport and are invisible/clipped. They only appear after a 
+second updateVectors() call (triggered by node movement) which by then 
+has the correct size already set from the first call.
+
+## Fix — Two changes only:
+
+### Change 1: In render(), after binding this.svg, immediately sync its dimensions:
+FIND this block in render():
+  this.svg = document.getElementById('graph-svg');
+  this.nodes = document.getElementById('graph-nodes');
+  this.vectorsGroup = document.getElementById('graph-vectors-group');
+
+REPLACE with:
+  this.svg = document.getElementById('graph-svg');
+  this.nodes = document.getElementById('graph-nodes');
+  this.vectorsGroup = document.getElementById('graph-vectors-group');
+  const pg = document.getElementById('graph-playground');
+  if (this.svg && pg) {
+    this.svg.setAttribute('width', pg.scrollWidth);
+    this.svg.setAttribute('height', pg.scrollHeight);
+    this.svg.style.pointerEvents = 'none';
+  }
+
+### Change 2: In updateVectors(), REMOVE the SVG dimension-setting code 
+since it is now handled in render(). Keep only the innerHTML clear and 
+the line-drawing logic. The dimension sync must happen BEFORE lines are 
+drawn, not inside the same function that draws them.
+
+FIND in updateVectors():
+  this.vectorsGroup = document.getElementById('graph-vectors-group');
+  if (!this.vectorsGroup) return;
+  this.vectorsGroup.innerHTML = '';
+  const tasks = this.api.getTasks();
+
+  (any svg width/height setAttribute lines here)
+
+REPLACE with just:
+  this.vectorsGroup = document.getElementById('graph-vectors-group');
+  if (!this.vectorsGroup) return;
+  const svg = document.getElementById('graph-svg');
+  const pg = document.getElementById('graph-playground');
+  if (svg && pg) {
+    svg.setAttribute('width', pg.scrollWidth);
+    svg.setAttribute('height', pg.scrollHeight);
+  }
+  this.vectorsGroup.innerHTML = '';
+  const tasks = this.api.getTasks();
+
+### Change 3: In startLinking(), sync svg size before appending tempLinkLine:
+FIND:
+  this.svg = document.getElementById('graph-svg');
+  this.tempLinkLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+
+REPLACE with:
+  this.svg = document.getElementById('graph-svg');
+  const pg2 = document.getElementById('graph-playground');
+  if (this.svg && pg2) {
+    this.svg.setAttribute('width', pg2.scrollWidth);
+    this.svg.setAttribute('height', pg2.scrollHeight);
+  }
+  this.tempLinkLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+
+## Task
+Apply all three changes to graph.js. Do not change anything else.
+Return the complete corrected file.

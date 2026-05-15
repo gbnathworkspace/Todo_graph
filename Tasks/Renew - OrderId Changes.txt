@@ -1,0 +1,10 @@
+Tables || Changes
+
+Domain	|| need to update old orderids with new orderids
+Orders	|| adds new order || creates linkage in old row with new row
+Organizations	|| no orderid
+Tokens	|| no orderid
+Usage	|| no need to change old data, new data may be handled.
+UserLicenses	|| need to update old orderids with new orderids
+Users	|| no orderid
+

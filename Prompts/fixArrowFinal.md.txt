@@ -1,0 +1,61 @@
+You are an expert JavaScript debugger. I have a GraphManager class in graph.js with a broken dependency arrow system.
+
+## Current Symptoms
+- Live drag line shows while dragging (fixed)
+- Snapping to target node works visually (fixed)  
+- BUT after drop, the permanent arrow does NOT appear until a node is moved
+- updateVectors() is being called correctly after addDependency()
+
+## Real Root Cause (Newly Identified)
+There are TWO coordinate system problems:
+
+PROBLEM 1 — SVG SIZE:
+The SVG element (#graph-svg) likely has no explicit width/height set to match the 
+playground dimensions. Arrows are drawn at correct data coordinates but the SVG 
+viewport clips them or renders them invisible.
+
+Fix: In updateVectors(), before drawing, ensure the SVG dimensions match the playground:
+  this.svg = document.getElementById('graph-svg');
+  const pg = document.getElementById('graph-playground');
+  if (this.svg && pg) {
+    this.svg.setAttribute('width', pg.scrollWidth);
+    this.svg.setAttribute('height', pg.scrollHeight);
+  }
+
+PROBLEM 2 — vectorsGroup vs svg append:
+tempLinkLine is appended to this.svg directly.
+updateVectors() clears this.vectorsGroup (a child <g> element inside svg).
+When vectorsGroup.innerHTML is cleared, it does NOT affect tempLinkLine since 
+tempLinkLine is a direct child of svg, not of vectorsGroup.
+BUT after updateVectors() runs, the new permanent lines are appended to vectorsGroup 
+which may be rendering BEHIND the nodes div due to z-index/stacking.
+
+Fix: Make sure vectorsGroup exists and permanent lines go into it correctly.
+Also add pointer-events: none to the SVG so it never blocks mouse events on balls.
+
+PROBLEM 3 — currentTargetBall lost on mouseup:
+When user releases mouse over a child element of .task-ball (like .ball-text or 
+.link-handle), elementFromPoint returns that child, and while .closest('.task-ball') 
+should work, the onMouseMove may have already set currentTargetBall = null in the 
+last frame if the cursor briefly left the ball area.
+
+Fix: In onMouseUp, do a final elementFromPoint check as a fallback:
+  let finalTarget = currentTargetBall;
+  if (!finalTarget) {
+    const el = document.elementFromPoint(me.clientX, me.clientY);
+    const fallback = el ? el.closest('.task-ball') : null;
+    if (fallback && fallback.id !== `ball-${sourceTask.id}`) {
+      finalTarget = fallback;
+    }
+  }
+  // then use finalTarget instead of currentTargetBall
+
+## Task
+Apply all three fixes to graph.js. Specifically:
+
+1. At the top of updateVectors(), sync SVG width/height to playground scrollWidth/scrollHeight
+2. In onMouseUp inside startLinking(), add the finalTarget fallback before using currentTargetBall
+3. Add style="pointer-events: none;" to the SVG element in render() after binding this.svg:
+     this.svg.style.pointerEvents = 'none';
+
+Do not change anything else. Return the complete corrected class.

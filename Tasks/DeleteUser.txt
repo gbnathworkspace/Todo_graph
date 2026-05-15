@@ -1,0 +1,4 @@
+Need to permanent delete an User.
+
+	 - what are the tables dependent here
+	 - 

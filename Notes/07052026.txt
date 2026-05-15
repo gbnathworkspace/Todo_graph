@@ -1,0 +1,10 @@
+onsuite
+onsuite lite
+onsuite view
+impact 360  - 1004
+license admin - 9999
+
+categories.-> product ID.
+
+
+done -> loginchanges as patch . . .test it and seperatly check in the changes.

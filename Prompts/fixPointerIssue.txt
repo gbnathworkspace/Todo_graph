@@ -1,0 +1,62 @@
+You are an expert JavaScript debugger working on a GraphManager class in graph.js.
+
+## Problem
+The live drag pointer line and the final rendered dependency arrow look different.
+The temp line is a plain SVG line with no offset math, but updateVectors() draws arrows
+with ball-center offsets and angle trimming. After drop, the arrow only appears correctly
+after a node is moved.
+
+## Fix
+In the `onMouseMove` handler inside `startLinking`, update the temp line coordinates to
+match the same offset math used in `updateVectors()` — i.e. start from the edge of the
+source ball (center + cos/sin * 50) and point toward the cursor. This makes the live line
+look identical to the final arrow.
+
+Also in `onMouseUp`, after calling `addDependency` and `updateVectors()`, do NOT call
+`render()`. Instead call `updateVectors()` only so the final arrow appears immediately
+using the same visual style as the live line.
+
+### Target: onMouseMove inside startLinking
+Replace the temp line coordinate setting with this:
+
+```js
+const dx = x2 - x1;
+const dy = y2 - y1;
+const dist = Math.sqrt(dx * dx + dy * dy);
+if (dist > 10) {
+  const angle = Math.atan2(dy, dx);
+  this.tempLinkLine.setAttribute('x1', x1 + Math.cos(angle) * 50);
+  this.tempLinkLine.setAttribute('y1', y1 + Math.sin(angle) * 50);
+  this.tempLinkLine.setAttribute('x2', x2);
+  this.tempLinkLine.setAttribute('y2', y2);
+} else {
+  this.tempLinkLine.setAttribute('x1', x1);
+  this.tempLinkLine.setAttribute('y1', y1);
+  this.tempLinkLine.setAttribute('x2', x2);
+  this.tempLinkLine.setAttribute('y2', y2);
+}
+```
+
+And when hovering over a target ball, snap the line end to that ball's center (x + 50, y + 50)
+so it visually hooks onto the target node edge:
+
+```js
+if (currentTargetBall) {
+  const targetTask = this.api.getTasks().find(
+    t => t.id === Number(currentTargetBall.id.replace('ball-', ''))
+  );
+  if (targetTask) {
+    const tx = targetTask.x + 50;
+    const ty = targetTask.y + 50;
+    const dx2 = tx - x1;
+    const dy2 = ty - y1;
+    const angle2 = Math.atan2(dy2, dx2);
+    this.tempLinkLine.setAttribute('x2', tx - Math.cos(angle2) * 55);
+    this.tempLinkLine.setAttribute('y2', ty - Math.sin(angle2) * 55);
+  }
+}
+```
+
+## Task
+Apply only these changes to the `startLinking` method in graph.js.
+Do not change anything else. Return confirmation of edits made.

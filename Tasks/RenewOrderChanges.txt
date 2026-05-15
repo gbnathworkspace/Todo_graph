@@ -1,0 +1,42 @@
+Tables || Changes
+
+Users		|| no orderid
+Tokens		|| no orderid
+Organizations	|| no orderid
+
+
+Orders	|| adds new order || creates linkage in old row with new row
+Usage	|| no need to change old data, new data may be handled.
+UserLicenses	|| need to update old orderids with new orderids
+DomainLicenses	|| need to update old orderids with new orderids
+
+
+Orders
+ - need to handle old multiple order cases? (old data)
+ - can add as new order
+ - creates linkage in old row with new row
+
+Usage
+ - Can update OrderId only for the active sessions of a given Order.
+
+DomainLicenses
+ - Since it is one to many(order->domain)
+ - we can change all the domainlicences linked to the previous order id
+ - can also consider delete domain
+
+UserLicenses
+ - Since it is one to many(order->userlicenses)
+ - we can change all the userlicenses linked to the previous order id
+ - also need to consider deleteuser.
+
+
+
+
+
+
+
+
+
+
+
+

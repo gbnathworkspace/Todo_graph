@@ -1,0 +1,23 @@
+Need to check the renewal flow of the cce licensing.
+
+
+need to check the db structure, what 
+the dependent table of the renewal flow. . . 
+
+all apis are dependent on the sessionid,....
+
+Need to see what are fields that are dependent, . . . in the Orders table.
+
+license type, license Count.
+
+Need to Check how an license is activated and validate for each api..?.
+only for login api. . .
+
+
+
+What is the use of the order admin
+
+
+when updated the new OrderId 
+ - it should be handled else where
+?

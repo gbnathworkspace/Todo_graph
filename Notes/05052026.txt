@@ -1,0 +1,5 @@
+Token Structure has been overfitted with resources and permissions
+replaced with  the UserType in Login Api. and also in GenerateToken
+
+
+signature payload correction - always use minimal useful signatures..
