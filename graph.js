@@ -170,13 +170,11 @@ class GraphManager {
 
         const tasks = this.api.getTasks();
         const balls = tasks.filter(t => !this.api.isProject(t));
-        
-        balls.forEach((t, i) => {
-          t.x = 150 + (i % 5) * 200;
-          t.y = 150 + Math.floor(i / 5) * 200;
-        });
 
-        // Projects will automatically re-position around their children in render()
+        // Clear positions so _layoutLayered fully re-packs every project band.
+        balls.forEach(t => { t.x = undefined; t.y = undefined; });
+        tasks.filter(this.api.isProject).forEach(p => { p.x = undefined; p.y = undefined; });
+
         this.api.save();
         this.render();
       };
@@ -274,10 +272,11 @@ class GraphManager {
         if (ballEl) ballEl.classList.remove('is-dragging');
 
         if (!moved && !this.api.isProject(ball)) {
-          ball.done = !ball.done; // Toggle status on click
-          this.api.save();
-          this.render();
-          return; // render() will handle the rest
+          // Single click opens the detail modal. Dblclick still marks done.
+          if (typeof window.__openTaskDetail === 'function') {
+            window.__openTaskDetail(ball);
+          }
+          return;
         }
 
         // Spatial project assignment
@@ -336,17 +335,20 @@ class GraphManager {
     const projects = tasks.filter(this.api.isProject);
     const balls = tasks.filter(t => !this.api.isProject(t));
 
-    // Default positions: only for balls. Projects are positioned by updateBoundaries().
-    balls.forEach((t, i) => {
-      if (t.x === undefined) t.x = 150 + (i % 5) * 200;
-      if (t.y === undefined) t.y = 150 + Math.floor(i / 5) * 200;
-    });
+    // Default positions: layered left-to-right by dependency depth.
+    // Tasks with no positions yet get placed in topological levels per project group.
+    this._layoutLayered(balls);
 
     projects.forEach(p => {
       const boundary = document.createElement('div');
       boundary.className = 'project-boundary';
       boundary.id = `boundary-${p.id}`;
-      boundary.innerHTML = `<span class="project-boundary-label">${this.api.escHtml(p.text)}</span>`;
+      const label = document.createElement('span');
+      label.className = 'project-boundary-label';
+      label.textContent = p.text;
+      label.title = 'Drag to move the whole project';
+      label.addEventListener('mousedown', (e) => this._startProjectDrag(p, e));
+      boundary.appendChild(label);
       this.nodes.appendChild(boundary);
     });
 
@@ -358,6 +360,7 @@ class GraphManager {
       ball.style.left = `${t.x}px`;
       ball.style.top = `${t.y}px`;
       ball.innerHTML = `
+        <div class="ball-arc" title="Click to toggle done"></div>
         <span class="ball-text">${this.api.escHtml(t.text)}</span>
         <span class="ball-status">${status}</span>
         <div class="link-handle" title="Drag to create dependency"></div>
@@ -371,6 +374,16 @@ class GraphManager {
         }
         if (e.target.classList.contains('delete')) {
           this.api.deleteTask(t.id);
+          this.render();
+          return;
+        }
+        if (e.target.classList.contains('ball-arc')) {
+          e.preventDefault();
+          e.stopPropagation();
+          // Blocked tasks can't be marked done; allow un-marking a done task always.
+          if (!t.done && this.api.getTaskStatus(t) === 'blocked') return;
+          t.done = !t.done;
+          this.api.save();
           this.render();
           return;
         }
@@ -388,6 +401,10 @@ class GraphManager {
       };
 
       ball.ondblclick = (e) => {
+        if (!t.done && this.api.getTaskStatus(t) === 'blocked') {
+          e.stopPropagation();
+          return;
+        }
         t.done = true;
         this.api.save();
         this.render();
@@ -399,6 +416,163 @@ class GraphManager {
 
     this.updateBoundaries();
     this.updateVectors();
+    this._fitPlayground();
+  }
+
+  _startProjectDrag(project, e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const boundary = document.getElementById(`boundary-${project.id}`);
+    if (boundary) boundary.classList.add('is-dragging');
+
+    const children = this.api.getChildTasks(project.id);
+    const start = this._toPlayground(e.clientX, e.clientY);
+    const initial = children.map(c => ({ id: c.id, x: c.x || 0, y: c.y || 0 }));
+    const initialP = { x: project.x || 0, y: project.y || 0 };
+
+    const onMove = (me) => {
+      const p = this._toPlayground(me.clientX, me.clientY);
+      const dx = p.x - start.x;
+      const dy = p.y - start.y;
+      initial.forEach(rec => {
+        const c = children.find(x => x.id === rec.id);
+        if (!c) return;
+        c.x = rec.x + dx;
+        c.y = rec.y + dy;
+        const ball = document.getElementById(`ball-${c.id}`);
+        if (ball) {
+          ball.style.left = c.x + 'px';
+          ball.style.top = c.y + 'px';
+        }
+      });
+      // empty-project fallback rect
+      project.x = initialP.x + dx;
+      project.y = initialP.y + dy;
+      this.updateBoundaries();
+      this.updateVectors();
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      if (boundary) boundary.classList.remove('is-dragging');
+      this.api.save();
+      this._fitPlayground();
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
+  _layoutLayered(balls) {
+    // Group ALL balls by parentId.
+    const groups = new Map();
+    balls.forEach(b => {
+      const key = b.parentId == null ? '__root__' : b.parentId;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(b);
+    });
+
+    const COL_W = 240;
+    const ROW_H = 140;
+    const X0 = 180;
+    const BAND_GAP = 160;
+
+    // Decide which groups need (re)layout: any group containing an unplaced ball.
+    // For groups where every ball is already placed, leave them alone but record
+    // the Y-extent they occupy so new bands stack below them.
+    const groupsToLayout = [];
+    let occupiedBottom = 180;
+    for (const [key, group] of groups) {
+      const hasUnplaced = group.some(b => b.x === undefined || b.y === undefined);
+      if (hasUnplaced) {
+        groupsToLayout.push([key, group]);
+      } else {
+        group.forEach(b => {
+          occupiedBottom = Math.max(occupiedBottom, (b.y || 0) + ROW_H);
+        });
+      }
+    }
+    if (groupsToLayout.length === 0) return;
+
+    let bandTop = occupiedBottom + BAND_GAP;
+
+    for (const [, group] of groupsToLayout) {
+      const ids = new Set(group.map(b => b.id));
+      const levelOf = new Map();
+
+      const computeLevel = (b, stack) => {
+        if (levelOf.has(b.id)) return levelOf.get(b.id);
+        if (stack.has(b.id)) { levelOf.set(b.id, 0); return 0; } // cycle guard
+        stack.add(b.id);
+        const deps = Array.isArray(b.deps) ? b.deps : [];
+        let lvl = 0;
+        deps.forEach(depId => {
+          if (!ids.has(depId)) return; // dep is outside this project group
+          const depBall = group.find(x => x.id === depId);
+          if (!depBall) return;
+          lvl = Math.max(lvl, computeLevel(depBall, stack) + 1);
+        });
+        stack.delete(b.id);
+        levelOf.set(b.id, lvl);
+        return lvl;
+      };
+      group.forEach(b => computeLevel(b, new Set()));
+
+      // Bucket by level, then assign y by index within the level.
+      const byLevel = new Map();
+      group.forEach(b => {
+        const l = levelOf.get(b.id) || 0;
+        if (!byLevel.has(l)) byLevel.set(l, []);
+        byLevel.get(l).push(b);
+      });
+
+      // Justify: center each column vertically around the band's midline
+      // so the band reads like a neural-net diagram.
+      let maxRows = 0;
+      for (const [, members] of byLevel) {
+        maxRows = Math.max(maxRows, members.length);
+      }
+      const bandHeight = maxRows * ROW_H;
+      const bandMid = bandTop + bandHeight / 2;
+
+      for (const [lvl, members] of byLevel) {
+        const n = members.length;
+        const colHeight = n * ROW_H;
+        const colTop = bandMid - colHeight / 2;
+        members.forEach((b, i) => {
+          b.x = X0 + lvl * COL_W;
+          b.y = colTop + i * ROW_H;
+        });
+      }
+      bandTop += bandHeight + 160; // gap between project bands
+    }
+  }
+
+  _fitPlayground() {
+    const pg = this.playground;
+    if (!pg) return;
+    const BALL = 100;
+    const PAD = 200;
+    let maxX = 2000, maxY = 2000;
+    this.api.getTasks().forEach(t => {
+      if (this.api.isProject(t)) return;
+      if (typeof t.x === 'number') maxX = Math.max(maxX, t.x + BALL + PAD);
+      if (typeof t.y === 'number') maxY = Math.max(maxY, t.y + BALL + PAD);
+    });
+    // include boundaries
+    this.nodes.querySelectorAll('.project-boundary').forEach(b => {
+      const left = parseFloat(b.style.left) || 0;
+      const top = parseFloat(b.style.top) || 0;
+      const w = parseFloat(b.style.width) || 0;
+      const h = parseFloat(b.style.height) || 0;
+      maxX = Math.max(maxX, left + w + PAD);
+      maxY = Math.max(maxY, top + h + PAD);
+    });
+    pg.style.width = maxX + 'px';
+    pg.style.height = maxY + 'px';
+    if (this.svg) {
+      this.svg.setAttribute('width', maxX);
+      this.svg.setAttribute('height', maxY);
+    }
   }
 
   // ---------- linking ----------
